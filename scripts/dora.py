@@ -117,7 +117,8 @@ def deployments(since):
 def incidents(since):
     out = []
     for i in gh_all("/issues?labels=incident&state=all"):
-        if "pull_request" in i or ts(i["created_at"]) < since:
+        # duplicados / falsas alarmas se cierran como "not planned" y no cuentan
+        if "pull_request" in i or ts(i["created_at"]) < since or i.get("state_reason") == "not_planned":
             continue
         body = i.get("body") or ""
         out.append({

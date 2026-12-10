@@ -97,6 +97,12 @@ jobs:
           if [ "$CODE" = "0" ]; then
             api -X POST "$API/deployments/$ID/statuses" -d "{\"state\":\"success\",\"log_url\":\"$RUN_URL\",\"description\":\"$TAG healthy\"}" >/dev/null
             echo "### ✅ $TAG desplegado en producción (antes: ${PREVIOUS:-—})" >> "$GITHUB_STEP_SUMMARY"
+            # Servicio restaurado: se cierra su incidente automático abierto (fin del MTTR)
+            for n in $(api "$API/issues?labels=incident,auto-detected&state=open&per_page=100" | jq -r --arg p "[INCIDENT] $SERVICE:" '.[] | select(.title | startswith($p)) | .number'); do
+              api -X POST "$API/issues/$n/comments" -d "$(jq -n --arg b "✅ Restaurado con el despliegue de $TAG ([run]($RUN_URL))." '{body:$b}')" >/dev/null
+              api -X PATCH "$API/issues/$n" -d '{"state":"closed","state_reason":"completed"}' >/dev/null
+              echo "Incidente #$n cerrado" >> "$GITHUB_STEP_SUMMARY"
+            done
             exit 0
           fi
           api -X POST "$API/deployments/$ID/statuses" -d "{\"state\":\"failure\",\"log_url\":\"$RUN_URL\",\"description\":\"$TAG unhealthy\"}" >/dev/null
@@ -104,8 +110,14 @@ jobs:
           resolution=$([ "$CODE" = "2" ] && echo rollback || echo pendiente)
           body=$(printf '### Servicio afectado\n\n%s\n\n### Versión desplegada que causa el fallo (tag)\n\n%s\n\n### Impacto y síntomas\n\nEl contenedor no alcanzó el estado *healthy* tras el despliegue ([run](%s)). Detectado: %s\n\n### Resolución\n\n%s\n' \
             "$SERVICE" "$TAG" "$RUN_URL" "${FAILED_AT:-?}" "$resolution")
-          issue=$(api -X POST "$API/issues" -d "$(jq -n --arg t "[INCIDENT] $SERVICE: despliegue $TAG no saludable" --arg b "$body" \
-            '{title:$t, body:$b, labels:["incident","severity:critical","auto-detected"]}')" | jq -r .number)
+          # Si ya hay un incidente abierto del servicio, se añade al mismo (un incidente = una caída para el MTTR)
+          issue=$(api "$API/issues?labels=incident&state=open&per_page=100" | jq -r --arg p "[INCIDENT] $SERVICE:" '[.[] | select(.title | startswith($p))][0].number // empty')
+          if [ -n "$issue" ]; then
+            api -X POST "$API/issues/$issue/comments" -d "$(jq -n --arg b "Nuevo intento fallido: $TAG ([run]($RUN_URL))." '{body:$b}')" >/dev/null
+          else
+            issue=$(api -X POST "$API/issues" -d "$(jq -n --arg t "[INCIDENT] $SERVICE: despliegue $TAG no saludable" --arg b "$body" \
+              '{title:$t, body:$b, labels:["incident","severity:critical","auto-detected"]}')" | jq -r .number)
+          fi
           if [ "$CODE" = "2" ]; then
             api -X POST "$API/issues/$issue/comments" -d "{\"body\":\"↩ Rollback automático a \`$PREVIOUS\` completado: servicio sano a las $RESTORED_AT.\"}" >/dev/null
             api -X PATCH "$API/issues/$issue" -d '{"state":"closed","state_reason":"completed"}' >/dev/null
