@@ -1,0 +1,108 @@
+# Orquestador de CI del monorepo.
+# 1) Detecta qué entregables cambian (paths-filter) → 2) lanza el pipeline reutilizable SOLO para esos
+# servicios, en paralelo → 3) un job final "CI result" agrega el resultado (es el check requerido en main).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Ejecutar el pipeline de todos los servicios
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      services: ${{ steps.matrix.outputs.services }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          # Cambios en libs/, props comunes o el propio pipeline afectan a todos los servicios .NET
+          filters: |
+            shared: &shared
+              - 'libs/**'
+              - 'Directory.*.props'
+              - '.editorconfig'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/_dotnet-service.yml'
+            booking:
+              - 'services/booking/**'
+              - *shared
+            space-management:
+              - 'services/space-management/**'
+              - *shared
+            identity:
+              - 'services/identity/**'
+              - *shared
+            audit:
+              - 'services/audit/**'
+              - *shared
+            api-gateway:
+              - 'services/api-gateway/**'
+              - 'Directory.*.props'
+              - '.github/workflows/_dotnet-service.yml'
+      - id: matrix
+        name: Servicios a construir
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
+          ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.all }}
+        run: |
+          if [ "$ALL" = "true" ]; then
+            services='["booking","space-management","identity","audit","api-gateway"]'
+          else
+            services=$(echo "$CHANGES" | jq -c '[.[] | select(. != "shared")]')
+          fi
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 🔎 Detección de cambios"
+            echo "Servicios afectados: \`$services\`"
+            echo; echo "Filtros activados: \`$CHANGES\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  service:
+    name: ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      service: ${{ matrix.service }}
+      min-coverage: ${{ matrix.service == 'booking' && 10 || 0 }}
+    permissions:
+      contents: read
+      checks: write
+      security-events: write
+
+  result:
+    name: CI result
+    needs: [changes, service]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Agregar resultado
+        run: |
+          echo "changes=${{ needs.changes.result }} service=${{ needs.service.result }}"
+          if [ "${{ needs.changes.result }}" != "success" ]; then exit 1; fi
+          case "${{ needs.service.result }}" in success|skipped) exit 0 ;; *) exit 1 ;; esac

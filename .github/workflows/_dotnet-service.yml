@@ -1,0 +1,229 @@
+# Pipeline reutilizable para UN microservicio .NET.
+# Cada fase es un job independiente (runner limpio): build, tests unitarios, tests de integración,
+# SAST, calidad/clean code e imagen + SBOM. Un fallo en una fase no contamina a las demás.
+name: _dotnet-service
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Carpeta del servicio dentro de services/ (p.ej. booking)
+        required: true
+        type: string
+      min-coverage:
+        description: Cobertura mínima de líneas (%) en tests unitarios
+        required: false
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: '8.0.x'
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SERVICE_DIR: services/${{ inputs.service }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    outputs:
+      project: ${{ steps.meta.outputs.project }}
+      has-unit: ${{ steps.meta.outputs.has-unit }}
+      has-integration: ${{ steps.meta.outputs.has-integration }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+      - id: meta
+        name: Detectar proyecto y tests
+        run: |
+          echo "project=$(ls $SERVICE_DIR/src/*.csproj)" >> "$GITHUB_OUTPUT"
+          [ -n "$(ls $SERVICE_DIR/tests/unit/*.csproj 2>/dev/null)" ] && u=true || u=false
+          [ -n "$(ls $SERVICE_DIR/tests/integration/*.csproj 2>/dev/null)" ] && i=true || i=false
+          echo "has-unit=$u" >> "$GITHUB_OUTPUT"; echo "has-integration=$i" >> "$GITHUB_OUTPUT"
+      - name: Restore
+        run: dotnet restore ${{ steps.meta.outputs.project }}
+      - name: Build (Release)
+        run: |
+          dotnet build ${{ steps.meta.outputs.project }} -c Release --no-restore 2>&1 | tee build.log
+          warnings=$(grep -cE 'warning [A-Z]+[0-9]+' build.log || true)
+          echo "### 🏗️ Build \`${{ inputs.service }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Avisos del compilador/analizadores: **$warnings**" >> "$GITHUB_STEP_SUMMARY"
+
+  unit-tests:
+    name: Unit tests
+    needs: build
+    if: needs.build.outputs.has-unit == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+      - name: Test (aislado, sin red ni BD)
+        run: |
+          dotnet test $SERVICE_DIR/tests/unit -c Release \
+            --logger "trx;LogFileName=unit.trx" --results-directory TestResults \
+            --collect:"XPlat Code Coverage"
+      - name: Cobertura
+        run: |
+          file=$(find TestResults -name coverage.cobertura.xml | head -1)
+          rate=$(python3 -c "import xml.etree.ElementTree as E,sys;print(round(float(E.parse(sys.argv[1]).getroot().get('line-rate'))*100,1))" "$file")
+          echo "### 🧪 Cobertura unitaria \`${{ inputs.service }}\`: **${rate}%** (mínimo ${{ inputs.min-coverage }}%)" >> "$GITHUB_STEP_SUMMARY"
+          python3 -c "import sys;sys.exit(0 if float('$rate') >= float('${{ inputs.min-coverage }}') else 1)" \
+            || { echo "::error::Cobertura ${rate}% por debajo del mínimo"; exit 1; }
+      - uses: dorny/test-reporter@v3
+        if: always()
+        with:
+          name: Unit tests (${{ inputs.service }})
+          path: TestResults/*.trx
+          reporter: dotnet-trx
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-tests-${{ inputs.service }}
+          path: TestResults/
+
+  integration-tests:
+    name: Integration tests
+    needs: build
+    if: needs.build.outputs.has-integration == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+      - name: Test (SQL Server efímero con Testcontainers)
+        run: |
+          dotnet test $SERVICE_DIR/tests/integration -c Release \
+            --logger "trx;LogFileName=integration.trx" --results-directory TestResults
+      - uses: dorny/test-reporter@v3
+        if: always()
+        with:
+          name: Integration tests (${{ inputs.service }})
+          path: TestResults/*.trx
+          reporter: dotnet-trx
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-tests-${{ inputs.service }}
+          path: TestResults/
+
+  sast:
+    name: SAST (CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: none
+          queries: security-and-quality
+          config: |
+            paths:
+              - ${{ env.SERVICE_DIR }}/src
+              - libs
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /service:${{ inputs.service }}
+
+  quality:
+    name: Code quality / clean code
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+      - name: Ficheros C# modificados
+        id: changed
+        run: |
+          base=${{ github.event.pull_request.base.sha || github.event.before }}
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then base=HEAD~1; fi
+          files=$(git diff --name-only --diff-filter=AM "$base" HEAD -- "$SERVICE_DIR/**/*.cs" | tr '\n' ' ')
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+      - name: Formato y estilo (solo código nuevo/modificado)
+        if: steps.changed.outputs.files != ''
+        run: |
+          dotnet format ${{ needs.build.outputs.project }} --verify-no-changes --severity warn \
+            --include ${{ steps.changed.outputs.files }} --report format-report.json \
+            || { echo "::error::El código modificado no cumple .editorconfig. Ejecuta 'dotnet format' en local."; exit 1; }
+      - name: Analizadores Roslyn (informe completo)
+        run: |
+          dotnet build ${{ needs.build.outputs.project }} -c Release \
+            -p:ErrorLog=analyzers.sarif%2Cversion=2.1 2>&1 | tee analyzers.log
+          echo "### 🧹 Clean code \`${{ inputs.service }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo '| Regla | Ocurrencias |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|' >> "$GITHUB_STEP_SUMMARY"
+          grep -oE 'warning (CA|IDE|CS)[0-9]+' analyzers.log | sort | uniq -c | sort -rn | head -15 \
+            | awk '{print "| " $3 " | " $1 " |"}' >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quality-${{ inputs.service }}
+          path: |
+            **/analyzers.sarif
+            format-report.json
+          if-no-files-found: ignore
+
+  image:
+    name: Docker image + SBOM
+    needs: [unit-tests, integration-tests, quality]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ env.SERVICE_DIR }}/Dockerfile
+          load: true
+          push: false
+          tags: workspacemanager-${{ inputs.service }}:ci-${{ github.sha }}
+          build-args: VERSION=ci-${{ github.sha }}
+          cache-from: type=gha,scope=${{ inputs.service }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.service }}
+      - name: SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          image: workspacemanager-${{ inputs.service }}:ci-${{ github.sha }}
+          format: cyclonedx-json
+          output-file: sbom-${{ inputs.service }}.cdx.json
+          artifact-name: sbom-${{ inputs.service }}.cdx.json
+      - name: Escaneo de vulnerabilidades de la imagen (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+            --severity HIGH,CRITICAL --ignore-unfixed --no-progress --format table \
+            workspacemanager-${{ inputs.service }}:ci-${{ github.sha }} | tee trivy.txt
+          {
+            echo "### 📦 Imagen y SBOM \`${{ inputs.service }}\`"
+            echo "Componentes en SBOM: **$(python3 -c "import json;print(len(json.load(open('sbom-${{ inputs.service }}.cdx.json')).get('components',[])))")**"
+            echo '<details><summary>Trivy (HIGH/CRITICAL)</summary>'; echo; echo '```'; tail -40 trivy.txt; echo '```'; echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"

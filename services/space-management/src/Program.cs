@@ -158,3 +158,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+
+// Expuesto para WebApplicationFactory<Program> en los tests de integración
+public partial class Program { }
