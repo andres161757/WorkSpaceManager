@@ -1,0 +1,13 @@
+# Cada entregable tiene un equipo responsable → revisiones en paralelo y sin bloqueos cruzados.
+# (En la POC todos apuntan al mismo usuario; en un equipo real serían @org/team-booking, etc.)
+*                           @andres161757
+/services/booking/          @andres161757
+/services/space-management/ @andres161757
+/services/identity/         @andres161757
+/services/audit/            @andres161757
+/services/api-gateway/      @andres161757
+/libs/                      @andres161757
+/apps/web/                  @andres161757
+/apps/mobile/               @andres161757
+/infra/                     @andres161757
+/.github/                   @andres161757

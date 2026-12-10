@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "separate-pull-requests": true,
+  "include-component-in-tag": true,
+  "tag-separator": "-v",
+  "include-v-in-tag": false,
+  "bump-minor-pre-major": true,
+  "changelog-sections": [
+    {"type": "feat", "section": "Features"},
+    {"type": "fix", "section": "Bug Fixes"},
+    {"type": "perf", "section": "Performance"},
+    {"type": "deps", "section": "Dependencies"},
+    {"type": "revert", "section": "Reverts"}
+  ],
+  "packages": {
+    "services/api-gateway":      {"component": "api-gateway",      "release-type": "simple"},
+    "services/booking":          {"component": "booking",          "release-type": "simple"},
+    "services/space-management": {"component": "space-management", "release-type": "simple"},
+    "services/identity":         {"component": "identity",         "release-type": "simple"},
+    "services/audit":            {"component": "audit",            "release-type": "simple"},
+    "libs":                      {"component": "shared-libs",      "release-type": "simple"},
+    "apps/web":                  {"component": "web",              "release-type": "node"}
+  }
+}

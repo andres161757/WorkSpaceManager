@@ -1,0 +1,23 @@
+<Project>
+  <!-- Configuración común a todos los proyectos .NET del monorepo -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+
+    <!-- Clean code: analizadores Roslyn + estilo de .editorconfig aplicado en build -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- En CI se pasa -p:TreatWarningsAsErrors=true para nuevo código -->
+    <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == ''">false</TreatWarningsAsErrors>
+
+    <LibsRoot>$(MSBuildThisFileDirectory)libs/</LibsRoot>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <Authors>WorkSpaceManager team</Authors>
+    <RepositoryUrl>https://github.com/andres161757/WorkSpaceManager</RepositoryUrl>
+  </PropertyGroup>
+</Project>

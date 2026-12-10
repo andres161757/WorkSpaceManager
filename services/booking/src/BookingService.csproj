@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>WorkSpaceManager.BookingService</RootNamespace>
+    <AssemblyName>WorkSpaceManager.BookingService</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
+  <!-- Librerías compartidas: ProjectReference en local, paquete NuGet versionado en CI/release (UseSharedPackages=true) -->
+  <ItemGroup Condition="'$(UseSharedPackages)' != 'true'">
+    <ProjectReference Include="$(LibsRoot)Models/Models.csproj" />
+    <ProjectReference Include="$(LibsRoot)DTOs/DTOs.csproj" />
+    <ProjectReference Include="$(LibsRoot)Common/Common.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseSharedPackages)' == 'true'">
+    <PackageReference Include="WorkSpaceManager.Shared.Models" />
+    <PackageReference Include="WorkSpaceManager.Shared.DTOs" />
+    <PackageReference Include="WorkSpaceManager.Shared.Common" />
+  </ItemGroup>
+
+</Project>

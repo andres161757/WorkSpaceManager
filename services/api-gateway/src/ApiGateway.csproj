@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>WorkSpaceManager.ApiGateway</RootNamespace>
+    <AssemblyName>WorkSpaceManager.ApiGateway</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Ocelot" />
+  </ItemGroup>
+
+</Project>
