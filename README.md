@@ -16,7 +16,7 @@ Monorepo modular preparado para entrega continua (POC GPI-II).
 | `apps/web`, `apps/mobile` | Frontends | `web-vX.Y.Z` |
 | `infra/deploy` | docker-compose del entorno de producción | — |
 | `infra/database`, `infra/keycloak` | Scripts SQL y configuración Keycloak | — |
-| `scripts/` | Code churn y recolección de métricas DORA | — |
+| `scripts/` | Code churn, despliegue (`deploy.sh`) y métricas DORA (`dora.py`) | — |
 | `docs/` | Memoria, diapositivas y documentación heredada (`docs/legacy`) | — |
 
 Cada servicio tiene `src/`, `tests/unit`, `tests/integration`, `Dockerfile` y su propio `CHANGELOG.md`.
@@ -27,6 +27,18 @@ Las versiones de dependencias NuGet son centrales (`Directory.Packages.props`) y
 - Trunk-based: ramas cortas desde `main`, PR obligatoria con checks en verde y revisión de CODEOWNERS.
 - Títulos de commit/PR en **Conventional Commits** con el servicio como scope: `feat(booking): ...`, `fix(identity): ...`.
 - `release-please` abre una PR de release **por componente** con el changelog y el bump SemVer; al mergearla se crea el tag, se publica la imagen y se despliega.
+
+## Entrega y métricas DORA
+
+| Workflow | Qué hace |
+|---|---|
+| `ci.yml` / `pr-checks.yml` | Integración continua aislada por servicio y controles transversales |
+| `release.yml` | release-please → tag por componente → imagen en GHCR / NuGet → `deploy.yml` |
+| `deploy.yml` | Despliegue en producción (runner self-hosted del laboratorio) registrado en la Deployments API, con rollback automático e incidente si no queda sano |
+| `health-monitor.yml` | Sondeo cada 5 min: abre y cierra issues `incident` (ticketing) |
+| `dora.yml` | Frecuencia de despliegue, lead time, CFR y MTTR → resumen, `dora.json` e issue fijado |
+
+Las definiciones están en [docs/dora.md](docs/dora.md) y el montaje del entorno en [infra/deploy/README.md](infra/deploy/README.md).
 
 ## Desarrollo local
 

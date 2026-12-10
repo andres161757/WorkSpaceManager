@@ -1,4 +1,5 @@
-# Entorno "production" del laboratorio virtual. Lo usa .github/workflows/deploy.yml
+# Entorno "production" del laboratorio virtual. Lo usa .github/workflows/deploy.yml (vía scripts/deploy.sh)
+# desde un runner self-hosted instalado en la propia máquina del laboratorio.
 # Las versiones de cada servicio se fijan en .env (BOOKING_TAG=1.2.0, ...), así se despliega y se hace rollback por servicio.
 name: workspacemanager
 
@@ -27,6 +28,19 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # One-shot: crea la BD y las tablas si no existen (scripts idempotentes de infra/database)
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: "no"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    volumes:
+      - ../database:/sql:ro
+    entrypoint: ["/bin/bash", "-c", "/opt/mssql-tools18/bin/sqlcmd -C -b -S sqlserver -U sa -P \"$$MSSQL_SA_PASSWORD\" -i /sql/WorkSpaceManager_Unified_Database_Schema.sql"]
 
   identity-service:
     <<: *dotnet-service

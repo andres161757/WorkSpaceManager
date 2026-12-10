@@ -1,0 +1,49 @@
+# Recolección de métricas DORA (scripts/dora.py).
+# Se recalcula tras cada release/despliegue, cuando cambia un incidente (los abiertos/cerrados por el monitor lo
+# disparan con workflow_dispatch, porque los eventos creados con GITHUB_TOKEN no lanzan workflows) y cada lunes. Publica:
+#   - el resumen en el run (evidencia) y dora.json como artefacto (histórico descargable)
+#   - el issue fijado "📊 DORA metrics (production)" (etiqueta "dora") como panel siempre actualizado
+name: DORA metrics
+
+on:
+  workflow_run:
+    workflows: [Release, Deploy]
+    types: [completed]
+  issues:
+    types: [opened, closed, reopened, labeled]
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Ventana en días
+        default: '30'
+
+permissions:
+  contents: read
+  deployments: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: dora
+  cancel-in-progress: true
+
+jobs:
+  dora:
+    name: Collect DORA metrics
+    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'incident')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0       # tags e historial completos para el lead time
+      - name: Calcular métricas
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/dora.py --days "${{ inputs.days || '30' }}" --json dora.json --dashboard | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dora-${{ github.run_id }}
+          path: dora.json
+          retention-days: 90

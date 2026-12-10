@@ -1,0 +1,66 @@
+# Monitor de producción → ticketing (GitHub Issues). Fuente del MTTR.
+# Cada 5 min (y a mano) comprueba el HEALTHCHECK de cada contenedor en la máquina de producción:
+#   - servicio caído sin incidente abierto  → abre "[INCIDENT] <servicio>: caída detectada" (hora de alerta = created_at)
+#   - servicio sano con incidente auto-detectado abierto → comenta y lo cierra (hora de restauración = closed_at)
+# MTTR = closed_at − created_at de los issues "incident". Los incidentes abiertos a mano con la plantilla
+# se cierran a mano al restaurar el servicio.
+name: Health monitor
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write     # recalcular DORA cuando cambia un incidente
+
+concurrency:
+  group: health-monitor
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Probe production
+    runs-on: [self-hosted, production]
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      API: ${{ github.api_url }}/repos/${{ github.repository }}
+      ENV_FILE: ${{ vars.DEPLOY_DIR || '/opt/workspacemanager' }}/.env
+    steps:
+      - name: Comprobar servicios y sincronizar incidentes
+        run: |
+          api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          open=$(api "$API/issues?labels=incident&state=open&per_page=100")
+          changed=false
+          echo "| Servicio | Versión | Estado |" >> "$GITHUB_STEP_SUMMARY"; echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for pair in booking:booking-service:BOOKING_TAG space-management:space-service:SPACE_TAG \
+                      identity:identity-service:IDENTITY_TAG audit:audit-service:AUDIT_TAG api-gateway:api-gateway:GATEWAY_TAG; do
+            IFS=: read -r svc container var <<< "$pair"
+            version=$(grep "^$var=" "$ENV_FILE" 2>/dev/null | cut -d= -f2)
+            id=$(docker ps -aq --filter "label=com.docker.compose.project=workspacemanager" --filter "label=com.docker.compose.service=$container" | head -1)
+            [ -n "$id" ] || { echo "| $svc | — | no desplegado |" >> "$GITHUB_STEP_SUMMARY"; continue; }
+            status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id")
+            echo "| $svc | $version | $status |" >> "$GITHUB_STEP_SUMMARY"
+            issue=$(echo "$open" | jq -r --arg p "[INCIDENT] $svc:" '[.[] | select(.title | startswith($p))][0].number // empty')
+            auto=$(echo "$open" | jq -r --arg n "${issue:-0}" '.[] | select(.number == ($n|tonumber)) | any(.labels[]; .name == "auto-detected")')
+            case "$status" in
+              healthy|starting)
+                if [ "$status" = healthy ] && [ -n "$issue" ] && [ "$auto" = true ]; then
+                  api -X POST "$API/issues/$issue/comments" -d "{\"body\":\"✅ $svc $version vuelve a estar *healthy* ($(date -u +%FT%TZ)). Cierre automático.\"}" >/dev/null
+                  api -X PATCH "$API/issues/$issue" -d '{"state":"closed","state_reason":"completed"}' >/dev/null
+                  echo "Incidente #$issue cerrado ($svc recuperado)"; changed=true
+                fi ;;
+              *)
+                if [ -z "$issue" ]; then
+                  body=$(printf '### Servicio afectado\n\n%s\n\n### Versión desplegada que causa el fallo (tag)\n\n%s-v%s\n\n### Impacto y síntomas\n\nContenedor `%s` en estado **%s** (alerta del health monitor, %s).\n\n### Resolución\n\npendiente\n' \
+                    "$svc" "$svc" "$version" "$container" "$status" "$(date -u +%FT%TZ)")
+                  n=$(api -X POST "$API/issues" -d "$(jq -n --arg t "[INCIDENT] $svc: caída detectada" --arg b "$body" \
+                    '{title:$t, body:$b, labels:["incident","severity:critical","auto-detected"]}')" | jq -r .number)
+                  echo "::warning::$svc $status → incidente #$n abierto"; changed=true
+                fi ;;
+            esac
+          done
+          [ "$changed" = true ] && api -X POST "$API/actions/workflows/dora.yml/dispatches" -d '{"ref":"main"}' || true

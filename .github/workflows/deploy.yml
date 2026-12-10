@@ -1,0 +1,116 @@
+# Despliegue de UN servicio en producción (laboratorio virtual, runner self-hosted con etiqueta "production").
+# Cada ejecución queda registrada en la API de Deployments de GitHub (environment "production"), que es la
+# fuente de datos de las métricas DORA:
+#   - deployment + status success/failure → Frecuencia de despliegue y Lead Time
+#   - payload.kind = release | hotfix | rollback → CFR (un rollback marca como fallido el despliegue anterior)
+#   - si el servicio no queda sano se abre un issue "incident" (ticketing) → CFR y MTTR
+# Se invoca desde release.yml (tras publicar la imagen) o a mano (rollback / hotfix / redeploy).
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      service: { type: string, required: true }
+      version: { type: string, required: false, default: '' }
+      kind:    { type: string, required: false, default: release }
+  workflow_dispatch:
+    inputs:
+      service:
+        type: choice
+        options: [booking, space-management, identity, audit, api-gateway]
+        required: true
+      version:
+        description: Versión X.Y.Z (vacío = la del manifest en main)
+        type: string
+        required: false
+      kind:
+        type: choice
+        options: [release, hotfix, rollback]
+        default: rollback
+
+permissions:
+  contents: read
+  deployments: write
+  issues: write
+  packages: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.service }} → production
+    runs-on: [self-hosted, production]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      API: ${{ github.api_url }}/repos/${{ github.repository }}
+      SERVICE: ${{ inputs.service }}
+      KIND: ${{ inputs.kind }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/workspacemanager' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolver versión y crear Deployment
+        id: dep
+        run: |
+          api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          version="${{ inputs.version }}"
+          [ -n "$version" ] || version=$(jq -r --arg p "services/$SERVICE" '.[$p]' .release-please-manifest.json)
+          tag="$SERVICE-v$version"
+          ref=$(git rev-parse -q --verify "refs/tags/$tag" >/dev/null && echo "$tag" || echo "$GITHUB_SHA")
+          body=$(jq -n --arg ref "$ref" --arg s "$SERVICE" --arg v "$version" --arg k "$KIND" --arg t "$tag" '{
+            ref: $ref, environment: "production", auto_merge: false, required_contexts: [],
+            task: "deploy", description: "\($k) \($t)",
+            payload: {service: $s, version: $v, tag: $t, kind: $k}}')
+          id=$(api -X POST "$API/deployments" -d "$body" | jq -r .id)
+          api -X POST "$API/deployments/$id/statuses" -d '{"state":"in_progress","log_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}' >/dev/null
+          echo "id=$id" >> "$GITHUB_OUTPUT"; echo "version=$version" >> "$GITHUB_OUTPUT"; echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Deployment #$id ($KIND $tag, ref $ref)"
+
+      - name: Login GHCR
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: docker compose (con health check y rollback automático)
+        id: run
+        run: |
+          set +e
+          bash scripts/deploy.sh "$SERVICE" "${{ steps.dep.outputs.version }}"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Registrar resultado (Deployment status + incidente)
+        if: always()
+        env:
+          CODE: ${{ steps.run.outputs.code }}
+          ID: ${{ steps.dep.outputs.id }}
+          TAG: ${{ steps.dep.outputs.tag }}
+          PREVIOUS: ${{ steps.run.outputs.previous }}
+          FAILED_AT: ${{ steps.run.outputs.failed_at }}
+          RESTORED_AT: ${{ steps.run.outputs.restored_at }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          [ -n "$ID" ] || exit 1
+          if [ "$CODE" = "0" ]; then
+            api -X POST "$API/deployments/$ID/statuses" -d "{\"state\":\"success\",\"log_url\":\"$RUN_URL\",\"description\":\"$TAG healthy\"}" >/dev/null
+            echo "### ✅ $TAG desplegado en producción (antes: ${PREVIOUS:-—})" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          api -X POST "$API/deployments/$ID/statuses" -d "{\"state\":\"failure\",\"log_url\":\"$RUN_URL\",\"description\":\"$TAG unhealthy\"}" >/dev/null
+          # Ticket de incidente con el mismo formato que la plantilla .github/ISSUE_TEMPLATE/incident.yml
+          resolution=$([ "$CODE" = "2" ] && echo rollback || echo pendiente)
+          body=$(printf '### Servicio afectado\n\n%s\n\n### Versión desplegada que causa el fallo (tag)\n\n%s\n\n### Impacto y síntomas\n\nEl contenedor no alcanzó el estado *healthy* tras el despliegue ([run](%s)). Detectado: %s\n\n### Resolución\n\n%s\n' \
+            "$SERVICE" "$TAG" "$RUN_URL" "${FAILED_AT:-?}" "$resolution")
+          issue=$(api -X POST "$API/issues" -d "$(jq -n --arg t "[INCIDENT] $SERVICE: despliegue $TAG no saludable" --arg b "$body" \
+            '{title:$t, body:$b, labels:["incident","severity:critical","auto-detected"]}')" | jq -r .number)
+          if [ "$CODE" = "2" ]; then
+            api -X POST "$API/issues/$issue/comments" -d "{\"body\":\"↩ Rollback automático a \`$PREVIOUS\` completado: servicio sano a las $RESTORED_AT.\"}" >/dev/null
+            api -X PATCH "$API/issues/$issue" -d '{"state":"closed","state_reason":"completed"}' >/dev/null
+            echo "### ↩ $TAG falló y se hizo rollback a $PREVIOUS (incidente #$issue cerrado)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### 🔥 $TAG falló y el rollback no fue posible: incidente #$issue abierto" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 1
