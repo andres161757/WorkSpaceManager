@@ -18,7 +18,7 @@ dora.yml ──► resumen del run + dora.json (artefacto) + issue fijado "📊 
 |---|---|---|
 | **a. Frecuencia de despliegue** | Deployments API, `environment=production`, último status `success`, `kind` ∈ {release, hotfix} | Número de despliegues correctos en la ventana (30 días por defecto) / semanas y / meses. También por servicio. Los rollbacks se cuentan aparte. |
 | **b. Lead time for changes** | Rango git `tag anterior..tag` filtrado por `services/<svc>` y `libs/`; `GET /commits/{sha}/pulls` y `GET /pulls/{n}/commits` | Para cada commit que llega a producción: hora del status `success` del despliegue − hora del **primer commit de su PR**. Se excluyen los commits de release de release-please. Se da la mediana. |
-| **c. Change Failure Rate** | Status de cada despliegue, issues `incident` (citan el tag desplegado) y despliegues `rollback`/`hotfix` | % de despliegues release/hotfix que acabaron en `failure`, tienen un incidente que cita su tag, o fueron sustituidos por un rollback o un hotfix. |
+| **c. Change Failure Rate** | Status de cada despliegue, issues `incident` (citan el tag desplegado) y despliegues `rollback`/`hotfix` | % de despliegues release/hotfix que acabaron en `failure`, que son el último despliegue de su tag antes de un incidente que lo cita, o que fueron sustituidos por un rollback o un hotfix. Los incidentes cerrados como *not planned* (duplicados o falsas alarmas) no cuentan. |
 | **d. MTTR** | Issues con la etiqueta `incident` | `closed_at − created_at`. Un incidente se abre al saltar la alerta (monitor o deploy no sano) y se cierra al restaurar el servicio (monitor, rollback o a mano). Se dan la media y la mediana. |
 
 Los niveles Elite, High, Medium y Low siguen los umbrales del informe *State of DevOps*:
@@ -29,6 +29,7 @@ Los niveles Elite, High, Medium y Low siguen los umbrales del informe *State of 
 
 ## Operativa
 
+- **Versión inicial o reconstruir producción:** *Actions → Release → Run workflow* con `services=identity,audit,...`. Publica la imagen de la versión del manifest y la despliega.
 - **Rollback manual:** *Actions → Deploy → Run workflow*, con el servicio, la versión anterior y `kind=rollback`. Cuenta como fallo del despliegue que sustituye.
 - **Hotfix:** una PR `fix(<svc>): ...` genera una release *patch*. Para que cuente como hotfix se lanza `Deploy` con `kind=hotfix`.
 - **Incidente manual:** *Issues → New → Incidente en producción*. Hay que indicar el tag afectado y cerrarlo al restaurar el servicio.

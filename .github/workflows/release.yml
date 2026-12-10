@@ -8,6 +8,13 @@ name: Release
 on:
   push:
     branches: [main]
+  # Publicar + desplegar la versión ACTUAL del manifest de servicios concretos sin pasar por release-please
+  # (versión inicial de cada servicio, o reconstruir un entorno de producción vacío).
+  workflow_dispatch:
+    inputs:
+      services:
+        description: 'Servicios separados por comas (p.ej. identity,audit)'
+        required: true
 
 concurrency:
   group: release
@@ -31,6 +38,7 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@v5
         id: rp
+        if: github.event_name == 'push'
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -38,7 +46,11 @@ jobs:
         name: Componentes liberados
         env:
           PATHS: ${{ steps.rp.outputs.paths_released || '[]' }}
+          INPUT: ${{ inputs.services }}
         run: |
+          if [ -n "$INPUT" ]; then
+            PATHS=$(echo "$INPUT" | jq -Rc 'split(",") | map(gsub("^\\s+|\\s+$"; "") | select(length > 0) | "services/" + .)')
+          fi
           echo "services=$(echo "$PATHS" | jq -c '[.[] | select(startswith("services/")) | sub("^services/"; "")]')" >> "$GITHUB_OUTPUT"
           echo "libs=$(echo "$PATHS" | jq -c 'any(. == "libs")')" >> "$GITHUB_OUTPUT"
           echo "### 🚀 Componentes liberados: \`$PATHS\`" >> "$GITHUB_STEP_SUMMARY"
