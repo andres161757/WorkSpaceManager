@@ -1,6 +1,6 @@
 # Entorno de producción (laboratorio virtual)
 
-La máquina del laboratorio ejecuta los contenedores con `docker compose`. Además, aloja un **runner self-hosted** de GitHub Actions con la etiqueta `production`, que es el que usan `deploy.yml` y `health-monitor.yml`.
+La máquina del laboratorio ejecuta los contenedores con `docker compose`. Además, aloja un **runner self-hosted** de GitHub Actions con la etiqueta `production`, que es el que usa `deploy.yml`. Un segundo runner con la etiqueta `monitor` ejecuta `health-monitor.yml` de forma continua.
 
 ## Puesta en marcha (una vez)
 
@@ -17,6 +17,12 @@ La máquina del laboratorio ejecuta los contenedores con `docker compose`. Adem�
    sudo ./svc.sh install && sudo ./svc.sh start
    ```
    El usuario del runner debe pertenecer al grupo `docker`.
+4. Segundo runner, solo para el monitor de salud. Está en otra carpeta y tiene la etiqueta `monitor`, para que el sondeo continuo no bloquee los despliegues:
+   ```bash
+   mkdir $HOME/actions-runner-monitor && cd $HOME/actions-runner-monitor   # descomprimir el mismo tar del runner
+   ./config.sh --url https://github.com/andres161757/WorkSpaceManager --token <TOKEN> --name lab-monitor --labels monitor --unattended
+   sudo ./svc.sh install && sudo ./svc.sh start
+   ```
 
 ## Seguridad
 

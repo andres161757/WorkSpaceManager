@@ -10,7 +10,7 @@ deploy.yml (runner self-hosted "production", laboratorio)
   ├─ scripts/deploy.sh  docker compose + HEALTHCHECK, rollback automático
   ├─ POST /deployments/{id}/statuses  success | failure
   └─ si falla ──► issue "incident" (ticketing), cerrado al restaurar
-health-monitor.yml (cada 5 min en producción) ──► abre o cierra issues "incident"
+health-monitor.yml (runner "monitor", sondeo cada 30 s) ──► abre o cierra issues "incident"
 dora.yml ──► resumen del run + dora.json (artefacto) + issue fijado "📊 DORA metrics"
 ```
 
