@@ -12,12 +12,10 @@ namespace WorkSpaceManager.IdentityService.Controllers;
 public class GroupsController : ControllerBase
 {
     private readonly IGroupService _groupService;
-    private readonly ILogger<GroupsController> _logger;
 
-    public GroupsController(IGroupService groupService, ILogger<GroupsController> logger)
+    public GroupsController(IGroupService groupService)
     {
         _groupService = groupService;
-        _logger = logger;
     }
 
     private Guid GetTenantId()

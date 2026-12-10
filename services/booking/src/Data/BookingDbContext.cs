@@ -9,12 +9,12 @@ public class BookingDbContext : DbContext
     {
     }
 
-    public DbSet<Booking> Bookings { get; set; }
-    public DbSet<User> Users { get; set; }
-    public DbSet<Desk> Desks { get; set; }
-    public DbSet<MeetingRoom> MeetingRooms { get; set; }
-    public DbSet<Floor> Floors { get; set; }
-    public DbSet<Building> Buildings { get; set; }
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Desk> Desks => Set<Desk>();
+    public DbSet<MeetingRoom> MeetingRooms => Set<MeetingRoom>();
+    public DbSet<Floor> Floors => Set<Floor>();
+    public DbSet<Building> Buildings => Set<Building>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -12,12 +12,10 @@ namespace WorkSpaceManager.IdentityService.Controllers;
 public class RolesController : ControllerBase
 {
     private readonly IRoleService _roleService;
-    private readonly ILogger<RolesController> _logger;
 
-    public RolesController(IRoleService roleService, ILogger<RolesController> logger)
+    public RolesController(IRoleService roleService)
     {
         _roleService = roleService;
-        _logger = logger;
     }
 
     private Guid GetTenantId()

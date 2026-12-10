@@ -9,10 +9,10 @@ public class SpaceDbContext : DbContext
     {
     }
 
-    public DbSet<Building> Buildings { get; set; }
-    public DbSet<Floor> Floors { get; set; }
-    public DbSet<Desk> Desks { get; set; }
-    public DbSet<MeetingRoom> MeetingRooms { get; set; }
+    public DbSet<Building> Buildings => Set<Building>();
+    public DbSet<Floor> Floors => Set<Floor>();
+    public DbSet<Desk> Desks => Set<Desk>();
+    public DbSet<MeetingRoom> MeetingRooms => Set<MeetingRoom>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

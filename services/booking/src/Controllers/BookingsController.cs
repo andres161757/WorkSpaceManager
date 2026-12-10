@@ -12,12 +12,10 @@ namespace WorkSpaceManager.BookingService.Controllers;
 public class BookingsController : ControllerBase
 {
     private readonly Services.IBookingService _bookingService;
-    private readonly ILogger<BookingsController> _logger;
 
-    public BookingsController(Services.IBookingService bookingService, ILogger<BookingsController> logger)
+    public BookingsController(Services.IBookingService bookingService)
     {
         _bookingService = bookingService;
-        _logger = logger;
     }
 
     /// <summary>

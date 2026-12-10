@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WorkSpaceManager.AuditService.Data;
 
 namespace WorkSpaceManager.AuditService.Controllers;

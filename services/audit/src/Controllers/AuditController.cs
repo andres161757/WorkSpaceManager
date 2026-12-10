@@ -13,12 +13,10 @@ namespace WorkSpaceManager.AuditService.Controllers;
 public class AuditController : ControllerBase
 {
     private readonly IAuditLogService _auditLogService;
-    private readonly ILogger<AuditController> _logger;
 
-    public AuditController(IAuditLogService auditLogService, ILogger<AuditController> logger)
+    public AuditController(IAuditLogService auditLogService)
     {
         _auditLogService = auditLogService;
-        _logger = logger;
     }
 
     private Guid GetTenantId()

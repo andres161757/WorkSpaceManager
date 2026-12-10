@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using WorkSpaceManager.BookingService.Data;
 using WorkSpaceManager.Shared.Common;
 using WorkSpaceManager.Shared.DTOs;

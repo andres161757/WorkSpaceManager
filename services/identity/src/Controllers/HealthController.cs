@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WorkSpaceManager.IdentityService.Data;
 
 namespace WorkSpaceManager.IdentityService.Controllers;
