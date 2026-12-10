@@ -187,13 +187,16 @@ def compute(days):
     ok = [d for d in changes if d["state"] == "success"]
 
     # --- Change failure rate
-    incident_tags = {t: i["number"] for i in incs for t in i["tags"]}
     for d in changes:
         d["failed_reason"] = None
+        # Un incidente culpa al último despliegue de ese tag ANTERIOR a la alerta, no a los redespliegues que lo arreglan
+        culprit = [i for i in incs if d["tag"] in i["tags"] and d["created_at"] <= i["created_at"]]
         if d["state"] in ("failure", "error"):
             d["failed_reason"] = "deploy failure"
-        elif d["tag"] in incident_tags:
-            d["failed_reason"] = f"incidente #{incident_tags[d['tag']]}"
+        elif culprit:
+            later = [x for x in changes if x["tag"] == d["tag"] and d["created_at"] < x["created_at"] <= culprit[0]["created_at"]]
+            if not later:
+                d["failed_reason"] = f"incidente #{culprit[0]['number']}"
     for d in deps:   # un rollback o un hotfix señala como fallido el último despliegue correcto del servicio
         if d["kind"] in ("rollback", "hotfix"):
             prev = [p for p in changes if p["service"] == d["service"] and p["created_at"] < d["created_at"]
