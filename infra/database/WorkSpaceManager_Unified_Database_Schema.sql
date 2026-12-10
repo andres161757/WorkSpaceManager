@@ -934,6 +934,14 @@ GO
 -- SECTION 10: INITIAL DATA SEEDING
 -- =============================================
 
+-- Tenant "System" (Id 0000...) al que pertenecen las plantillas por defecto (FK de Notification_Templates)
+IF NOT EXISTS (SELECT * FROM Identity_Tenants WHERE Id = '00000000-0000-0000-0000-000000000000')
+BEGIN
+    INSERT INTO Identity_Tenants (Id, Name, Code, KeycloakRealmId, IsActive)
+    VALUES ('00000000-0000-0000-0000-000000000000', 'System', 'SYSTEM', 'alpha-bank-realm', 1);
+END
+GO
+
 -- Seed default notification templates (Greek)
 IF NOT EXISTS (SELECT * FROM Notification_Templates WHERE TemplateType = 'BookingConfirmation' AND Language = 'el' AND TenantId = '00000000-0000-0000-0000-000000000000')
 BEGIN
@@ -970,31 +978,10 @@ GO
 -- SECTION 11: SECURITY AND PERMISSIONS
 -- =============================================
 
--- Create application user for the unified database
-USE master;
-GO
-
-IF NOT EXISTS (SELECT * FROM sys.server_principals WHERE name = 'WorkSpaceManagerAppUser')
-BEGIN
-    CREATE LOGIN WorkSpaceManagerAppUser WITH PASSWORD = 'YourStrongPassword123!';
-END
-GO
-
+-- Los servicios se conectan con las credenciales inyectadas por entorno (infra/deploy/.env);
+-- no se crean logins con contraseñas en el código.
 USE WorkSpaceManager;
 GO
-
-IF NOT EXISTS (SELECT * FROM sys.database_principals WHERE name = 'WorkSpaceManagerAppUser')
-BEGIN
-    CREATE USER WorkSpaceManagerAppUser FOR LOGIN WorkSpaceManagerAppUser;
-    ALTER ROLE db_datareader ADD MEMBER WorkSpaceManagerAppUser;
-    ALTER ROLE db_datawriter ADD MEMBER WorkSpaceManagerAppUser;
-    GRANT EXECUTE ON SCHEMA::dbo TO WorkSpaceManagerAppUser;
-END
-GO
-
--- =============================================
--- SCRIPT COMPLETION
--- =============================================
 
 PRINT '========================================';
 PRINT 'WorkSpaceManager Unified Database Schema';
@@ -1017,7 +1004,6 @@ PRINT 'Stored Procedures: 2';
 PRINT '';
 PRINT 'Next Steps:';
 PRINT '  1. Update connection strings in all microservices';
-PRINT '  2. Change default password for WorkSpaceManagerAppUser';
 PRINT '  3. Configure Keycloak for Identity management';
 PRINT '  4. Seed initial tenant and user data';
 PRINT '  5. Test API endpoints with the unified database';
