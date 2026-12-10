@@ -56,7 +56,7 @@ echo "▶ $SERVICE: ${PREVIOUS:-<ninguna>} → $VERSION"
 
 # Infraestructura base (idempotente): BD + inicialización del esquema
 compose up -d --wait sqlserver
-compose up db-init --exit-code-from db-init >/dev/null || { echo "::error::Falló la inicialización de la BD"; exit 1; }
+compose up db-init --exit-code-from db-init >/dev/null || { echo "::error::Falló la inicialización de la BD"; compose logs --tail 20 db-init | grep -v "upgrade step"; exit 1; }
 
 if release "$VERSION" && wait_healthy; then
   echo "result=success" >> "$OUT"
