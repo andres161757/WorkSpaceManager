@@ -12,6 +12,7 @@ Definiciones:
                             − hora del PRIMER commit de su PR (o del propio commit si no hubo PR). Mediana.
   Change failure rate       % de despliegues (release/hotfix) que: acabaron en failure, tienen un incidente que
                             cita su tag, o fueron sustituidos por un rollback o un hotfix.
+                            Los incidentes con Resolución "configuración" (causa operativa) no cuentan para el CFR.
   MTTR                      closed_at − created_at de los incidentes (created_at = alerta, closed_at = servicio
                             restaurado). Media y mediana.
 
@@ -126,6 +127,8 @@ def incidents(since):
             "created_at": ts(i["created_at"]), "closed_at": ts(i["closed_at"]) if i.get("closed_at") else None,
             "tags": sorted(set(TAG_RE.findall(body + " " + i["title"]))),
             "auto": any(lb["name"] == "auto-detected" for lb in i["labels"]),
+            # Resolución "configuración" = causa operativa (infra, caída externa...), no un cambio desplegado
+            "resolution": (re.search(r"### Resoluci[oó]n\s+(\S+)", body) or [None, "pendiente"])[1].lower(),
         })
     return out
 
@@ -190,7 +193,8 @@ def compute(days):
     for d in changes:
         d["failed_reason"] = None
         # Un incidente culpa al último despliegue de ese tag ANTERIOR a la alerta, no a los redespliegues que lo arreglan
-        culprit = [i for i in incs if d["tag"] in i["tags"] and d["created_at"] <= i["created_at"]]
+        culprit = [i for i in incs if d["tag"] in i["tags"] and d["created_at"] <= i["created_at"]
+                   and not i["resolution"].startswith("configuraci")]
         if d["state"] in ("failure", "error"):
             d["failed_reason"] = "deploy failure"
         elif culprit:
