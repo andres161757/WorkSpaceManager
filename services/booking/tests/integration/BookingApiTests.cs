@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,10 @@ public sealed class BookingApiTests(BookingApiFactory factory)
         var response = await client.GetAsync("/health");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).Should().Be("Healthy");
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        body.RootElement.GetProperty("status").GetString().Should().Be("Healthy");
+        body.RootElement.GetProperty("entries").GetProperty("BookingDbContext")
+            .GetProperty("status").GetString().Should().Be("Healthy");
     }
 
     [Fact]
