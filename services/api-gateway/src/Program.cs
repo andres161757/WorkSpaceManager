@@ -75,6 +75,7 @@ builder.Services.AddCors(options =>
 
 // Add Ocelot
 builder.Services.AddOcelot();
+builder.Services.AddHealthChecks();
 
 // Logging
 builder.Logging.ClearProviders();
@@ -99,13 +100,9 @@ app.Use(async (context, next) =>
     Console.WriteLine($"[API Gateway] {method} {path} - Status: {context.Response.StatusCode}");
 });
 
-// Health check endpoint
-app.MapGet("/health", () => Results.Ok(new
-{
-    status = "Healthy",
-    service = "API Gateway",
-    timestamp = DateTime.UtcNow
-}));
+// Health check: middleware terminal ANTES de Ocelot. Un MapGet("/health") no se alcanza nunca porque
+// UseOcelot() atiende todas las rutas y devolvía 404 (contenedor "unhealthy").
+app.UseHealthChecks("/health");
 
 // Gateway info endpoint
 app.MapGet("/", () => Results.Ok(new
