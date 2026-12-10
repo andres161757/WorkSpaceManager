@@ -1,150 +1,41 @@
 # WorkSpaceManager
 
-A production-ready workspace booking and management system built with .NET 8 microservices architecture.
+Sistema de reserva y gestión de puestos/salas: microservicios .NET 8, web React y app React Native.
+Monorepo modular preparado para entrega continua (POC GPI-II).
 
-## 🏗️ Architecture
+## Estructura
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    CLIENT APPLICATIONS                   │
-├──────────────────────────┬──────────────────────────────┤
-│   React Web App          │   React Native Mobile App    │
-│   (Port 3000)            │   (iOS & Android)            │
-└──────────────┬───────────┴──────────────┬───────────────┘
-               │                          │
-               └──────────┬───────────────┘
-                          ↓
-         ┌────────────────────────────────────┐
-         │      API Gateway (Port 5000)       │
-         │      - Ocelot Routing              │
-         │      - JWT Authentication          │
-         └────┬───────────────────────┬───────┘
-              │                       │
-              ↓                       ↓
-    ┌─────────────────┐    ┌─────────────────────┐
-    │ Booking Service │    │ Space Management    │
-    │ (Port 5001)     │    │ Service (Port 5002) │
-    └────────┬────────┘    └────────┬────────────┘
-             │                      │
-             └──────────┬───────────┘
-                        ↓
-             ┌─────────────────────┐
-             │  SQL Server + Keycloak │
-             └─────────────────────┘
-```
+| Ruta | Contenido | Versionado / release |
+|------|-----------|----------------------|
+| `services/booking` | Reservas | tag `booking-vX.Y.Z`, imagen `ghcr.io/andres161757/workspacemanager-booking` |
+| `services/space-management` | Edificios, plantas, puestos, salas | `space-management-vX.Y.Z` |
+| `services/identity` | Usuarios, roles, grupos, JWT | `identity-vX.Y.Z` |
+| `services/audit` | Auditoría | `audit-vX.Y.Z` |
+| `services/api-gateway` | Ocelot gateway | `api-gateway-vX.Y.Z` |
+| `libs/{Models,DTOs,Common}` | Código compartido → paquetes NuGet en GitHub Packages | `shared-libs-vX.Y.Z` |
+| `apps/web`, `apps/mobile` | Frontends | `web-vX.Y.Z` |
+| `infra/deploy` | docker-compose del entorno de producción | — |
+| `infra/database`, `infra/keycloak` | Scripts SQL y configuración Keycloak | — |
+| `scripts/` | Code churn y recolección de métricas DORA | — |
+| `docs/` | Memoria, diapositivas y documentación heredada (`docs/legacy`) | — |
 
-## 📦 Project Structure
+Cada servicio tiene `src/`, `tests/unit`, `tests/integration`, `Dockerfile` y su propio `CHANGELOG.md`.
+Las versiones de dependencias NuGet son centrales (`Directory.Packages.props`) y las reglas de build/clean code comunes (`Directory.Build.props`, `.editorconfig`).
 
-```
-WorkSpaceManager/
-├── WorkSpaceManager.sln
-├── WorkSpaceManager_FullStack/
-│   └── src/
-│       ├── Services/
-│       │   ├── ApiGateway/          # Ocelot API Gateway
-│       │   ├── BookingService/      # Booking management
-│       │   └── SpaceManagementService/ # Space & resource management
-│       ├── Shared/
-│       │   ├── Common/              # Shared utilities (ApiResponse, PagedResponse)
-│       │   ├── DTOs/                # Data Transfer Objects
-│       │   └── Models/              # Entity models
-│       ├── WebApp/                  # React Web Application
-│       └── MobileApp/               # React Native Mobile App
-├── Keycloak_Implementation/         # Authentication configuration
-└── docs/                            # Documentation
-```
+## Flujo de trabajo
 
-## 🚀 Features
+- Trunk-based: ramas cortas desde `main`, PR obligatoria con checks en verde y revisión de CODEOWNERS.
+- Títulos de commit/PR en **Conventional Commits** con el servicio como scope: `feat(booking): ...`, `fix(identity): ...`.
+- `release-please` abre una PR de release **por componente** con el changelog y el bump SemVer; al mergearla se crea el tag, se publica la imagen y se despliega.
 
-### Backend Services
-- **API Gateway**: Ocelot-based routing, JWT authentication, CORS, rate limiting
-- **Booking Service**: Complete booking lifecycle with check-in/out workflow
-- **Space Management Service**: Buildings, floors, desks, meeting rooms CRUD
+## Desarrollo local
 
-### User Features
-- OAuth 2.0 / SSO login with Keycloak
-- Dashboard with booking statistics
-- Book desks and meeting rooms
-- Check-in/Check-out functionality
-- Biometric authentication (mobile)
-
-### Admin Features
-- Building and floor management
-- Desk and meeting room configuration
-- Booking reports and analytics
-- No-show policy management
-
-## 🛠️ Tech Stack
-
-| Component | Technology |
-|-----------|------------|
-| Backend | .NET 8, ASP.NET Core, Entity Framework Core |
-| API Gateway | Ocelot |
-| Database | SQL Server |
-| Authentication | Keycloak, JWT |
-| Web Frontend | React 18, TypeScript |
-| Mobile | React Native, Expo |
-
-## 📋 Prerequisites
-
-- .NET 8 SDK
-- Node.js 18+
-- SQL Server 2019+
-- Docker (optional)
-- Keycloak 23+
-
-## 🏃 Quick Start
-
-### 1. Clone the repository
 ```bash
-git clone https://github.com/YOUR_USERNAME/WorkSpaceManager.git
-cd WorkSpaceManager
+dotnet build WorkSpaceManager.sln          # libs por ProjectReference
+dotnet build -p:UseSharedPackages=true     # libs desde GitHub Packages (como en release)
+docker build -f services/booking/Dockerfile -t booking:dev .
+cp infra/deploy/.env.example infra/deploy/.env   # rellenar secretos
+docker compose -f infra/deploy/docker-compose.yml up -d
 ```
 
-### 2. Restore and build
-```bash
-dotnet restore
-dotnet build --configuration Release
-```
-
-### 3. Configure database
-Update connection strings in `appsettings.json` for each service.
-
-### 4. Run services
-```bash
-# Terminal 1 - API Gateway
-cd WorkSpaceManager_FullStack/src/Services/ApiGateway
-dotnet run
-
-# Terminal 2 - Booking Service
-cd WorkSpaceManager_FullStack/src/Services/BookingService
-dotnet run
-
-# Terminal 3 - Space Management Service
-cd WorkSpaceManager_FullStack/src/Services/SpaceManagementService
-dotnet run
-```
-
-## 📚 API Documentation
-
-Once running, Swagger documentation is available at:
-- Booking Service: `http://localhost:5001/swagger`
-- Space Management Service: `http://localhost:5002/swagger`
-
-## 🔐 Authentication
-
-The system uses Keycloak for authentication with the following default configuration:
-- Realm: `alpha-bank-realm`
-- Client IDs: `workspace-manager-web`, `workspace-manager-mobile`, `workspace-manager-api`
-
-## 📄 License
-
-This project is licensed under the MIT License.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Los secretos (cadena de conexión, `JWT__Secret`, `Keycloak__ClientSecret`) **no** van en `appsettings.json`: se inyectan como variables de entorno.

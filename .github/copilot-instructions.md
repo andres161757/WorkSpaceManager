@@ -167,7 +167,7 @@ WorkSpaceManager/
 │               ├── services/               # API clients
 │               ├── navigation/             # AppNavigator
 │               └── config/                 # Environment configuration
-├── Keycloak_Implementation/                # Authentication configuration
+├── infra/keycloak/                # Authentication configuration
 │   ├── Configuration/
 │   │   ├── alpha-bank-realm.json          # Keycloak realm export
 │   │   ├── docker-compose.yml             # Keycloak + PostgreSQL
@@ -188,27 +188,27 @@ WorkSpaceManager/
 ```powershell
 # Start all backend services
 # Terminal 1 - API Gateway
-cd WorkSpaceManager_FullStack/src/Services/ApiGateway
+cd services/api-gateway/src
 dotnet run  # Runs on port 5000
 
 # Terminal 2 - Booking Service
-cd WorkSpaceManager_FullStack/src/Services/BookingService
+cd services/booking/src
 dotnet run  # Runs on port 5001
 
 # Terminal 3 - Space Management Service
-cd WorkSpaceManager_FullStack/src/Services/SpaceManagementService
+cd services/space-management/src
 dotnet run  # Runs on port 5002
 
 # Terminal 4 - Audit Service
-cd WorkSpaceManager_FullStack/src/Services/Audit
+cd services/audit/src
 dotnet run  # Runs on port 5003
 
 # Terminal 5 - Identity Service
-cd WorkSpaceManager_FullStack/src/Services/Identity
+cd services/identity/src
 dotnet run  # Runs on port 5004
 
 # Terminal 6 - Web Application
-cd WorkSpaceManager_FullStack/src/WebApp
+cd apps/web
 npm install
 npm start   # Runs on port 3000
 ```
@@ -222,7 +222,7 @@ dotnet restore WorkSpaceManager.sln
 dotnet build WorkSpaceManager.sln --configuration Release
 
 # Build specific service
-dotnet build WorkSpaceManager_FullStack/src/Services/BookingService/BookingService.csproj
+dotnet build services/booking/src/BookingService.csproj
 ```
 
 ### Service Architecture Patterns
@@ -437,7 +437,7 @@ var booking = await _context.Bookings
 ### SQL Server Credentials
 - **Server**: `localhost` (or `.` for local instance)
 - **Username**: `sa`
-- **Password**: `!Famel1965`
+- **Password**: `<MSSQL_SA_PASSWORD>`
 - **Database**: `WorkSpaceManager`
 
 ### Connection Strings
@@ -445,14 +445,14 @@ var booking = await _context.Bookings
 // Development (appsettings.json)
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=WorkSpaceManager;User Id=sa;Password=!Famel1965;TrustServerCertificate=True;"
+    "DefaultConnection": "Server=localhost;Database=WorkSpaceManager;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;"
   }
 }
 
 // Docker environment
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=sqlserver;Database=WorkSpaceManager;User Id=sa;Password=!Famel1965;TrustServerCertificate=True;"
+    "DefaultConnection": "Server=sqlserver;Database=WorkSpaceManager;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;"
   }
 }
 ```
@@ -460,13 +460,13 @@ var booking = await _context.Bookings
 ### Database Setup
 ```powershell
 # Create database using the unified schema script
-sqlcmd -S localhost -U sa -P "!Famel1965" -i "WorkSpaceManager_Unified_Database_Schema.sql"
+sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -i "WorkSpaceManager_Unified_Database_Schema.sql"
 
 # Seed sample data
-sqlcmd -S localhost -U sa -P "!Famel1965" -i "WorkSpaceManager_Seed_Data.sql"
+sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -i "WorkSpaceManager_Seed_Data.sql"
 
 # Verify database exists
-sqlcmd -S localhost -U sa -P "!Famel1965" -Q "SELECT name FROM sys.databases WHERE name = 'WorkSpaceManager'"
+sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -Q "SELECT name FROM sys.databases WHERE name = 'WorkSpaceManager'"
 ```
 
 ### Database Schema
@@ -546,7 +546,7 @@ export interface ApiResponse<T> {
 
 ### React Native + Expo Setup
 ```bash
-cd WorkSpaceManager_FullStack/src/MobileApp
+cd apps/mobile
 npm install
 npx expo start
 ```
@@ -574,7 +574,7 @@ export const ENV = {
 
 ### Docker Compose (Development)
 ```yaml
-# Keycloak_Implementation/Configuration/docker-compose.yml
+# infra/keycloak/Configuration/docker-compose.yml
 services:
   keycloak:
     image: quay.io/keycloak/keycloak:23.0
@@ -596,7 +596,7 @@ services:
 ### Running with Docker
 ```powershell
 # Start infrastructure
-cd Keycloak_Implementation/Configuration
+cd infra/keycloak/Configuration
 docker-compose up -d
 
 # Verify services
@@ -646,7 +646,7 @@ Invoke-RestMethod -Uri "http://localhost:5000/api/bookings/my-bookings" -Headers
 ### Database Migration Errors
 ```powershell
 # Reset database
-cd WorkSpaceManager_FullStack/src/Services/BookingService
+cd services/booking/src
 dotnet ef database drop --force
 dotnet ef database update
 ```

@@ -1,0 +1,144 @@
+# Controles transversales del repositorio (no dependen de un servicio concreto):
+# secretos, convención de commits/PR, cambios de dependencias + SBOM del código y code churn.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'   # lunes: escaneo completo del historial de secretos
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    name: Conventional Commits (PR title)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            deps
+            chore
+            ci
+            docs
+            test
+            revert
+          requireScope: false
+
+  secrets:
+    name: Secret scanning (gitleaks)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # En PR analiza solo los commits de la PR; en push los commits nuevos. Falla si hay secretos nuevos.
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: true
+          GITLEAKS_ENABLE_SUMMARY: true
+
+  secrets-history:
+    name: Secret scanning - full history (report)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: gitleaks sobre todo el historial
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo \
+            --report-format json --report-path /repo/gitleaks-history.json --redact --exit-code 0
+          n=$(jq length gitleaks-history.json)
+          {
+            echo "### 🔐 Secretos en el historial completo: **$n**"
+            echo "| Regla | Fichero | Commit |"; echo "|---|---|---|"
+            jq -r '.[] | "| \(.RuleID) | `\(.File)` | \(.Commit[0:7]) |"' gitleaks-history.json | sort -u | head -30
+            echo; echo "> Los secretos del historial deben **rotarse** (ya están expuestos); borrarlos del código no basta."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gitleaks-history
+          path: gitleaks-history.json
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+          deny-licenses: GPL-3.0, AGPL-3.0
+
+  sbom-diff:
+    name: SBOM + dependency changes
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - uses: anchore/sbom-action/download-syft@v0
+        id: syft
+      - name: SBOM del código (HEAD)
+        run: |
+          dotnet restore WorkSpaceManager.sln --verbosity quiet
+          ${{ steps.syft.outputs.cmd }} scan dir:. -o cyclonedx-json=sbom-head.cdx.json -q
+      - name: SBOM del código (base)
+        run: |
+          base=${{ github.event.pull_request.base.sha || github.event.before }}
+          git worktree add ../base "$base"
+          cd ../base
+          dotnet restore WorkSpaceManager.sln --verbosity quiet || true
+          ${{ steps.syft.outputs.cmd }} scan dir:. -o cyclonedx-json=$GITHUB_WORKSPACE/sbom-base.cdx.json -q
+      - name: Diff de dependencias
+        run: python3 scripts/sbom-diff.py sbom-base.cdx.json sbom-head.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom-source
+          path: |
+            sbom-head.cdx.json
+            sbom-base.cdx.json
+            sbom-diff.json
+
+  churn:
+    name: Code churn
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Calcular churn
+        run: |
+          base=${{ github.event.pull_request.base.sha || github.event.before }}
+          scripts/churn.sh "$base" 30 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: code-churn
+          path: churn.json

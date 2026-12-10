@@ -1,30 +1,35 @@
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.5.2.0
+VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "WorkSpaceManager_FullStack", "WorkSpaceManager_FullStack", "{B685ED9C-D5A4-CAA6-75AB-F929CDEAF417}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "services", "services", "{2FEC38AB-349B-F256-8FCD-08C1A3ED2F74}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{55EC9B09-B745-3395-BB4A-FAEFB7AC44F4}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "libs", "libs", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Services", "Services", "{2FEC38AB-349B-F256-8FCD-08C1A3ED2F74}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ApiGateway", "services\api-gateway\src\ApiGateway.csproj", "{9DDDF8E5-2FCA-414D-F3CE-3854E381B7F0}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Shared", "Shared", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookingService", "services\booking\src\BookingService.csproj", "{BF5599E2-2CD1-850D-3854-BC825E80EB16}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ApiGateway", "WorkSpaceManager_FullStack\src\Services\ApiGateway\ApiGateway.csproj", "{9DDDF8E5-2FCA-414D-F3CE-3854E381B7F0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpaceManagementService", "services\space-management\src\SpaceManagementService.csproj", "{07B54473-4CE3-16E0-918D-83BCF61F6A66}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookingService", "WorkSpaceManager_FullStack\src\Services\BookingService\BookingService.csproj", "{BF5599E2-2CD1-850D-3854-BC825E80EB16}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuditService", "services\audit\src\AuditService.csproj", "{44444444-5555-6666-7777-888888888888}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpaceManagementService", "WorkSpaceManager_FullStack\src\Services\SpaceManagementService\SpaceManagementService.csproj", "{07B54473-4CE3-16E0-918D-83BCF61F6A66}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IdentityService", "services\identity\src\IdentityService.csproj", "{55555555-6666-7777-8888-999999999999}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuditService", "WorkSpaceManager_FullStack\src\Services\Audit\AuditService.csproj", "{44444444-5555-6666-7777-888888888888}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Models", "libs\Models\Models.csproj", "{11111111-2222-3333-4444-555555555555}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IdentityService", "WorkSpaceManager_FullStack\src\Services\Identity\IdentityService.csproj", "{55555555-6666-7777-8888-999999999999}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DTOs", "libs\DTOs\DTOs.csproj", "{22222222-3333-4444-5555-666666666666}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Models", "WorkSpaceManager_FullStack\src\Shared\Models\Models.csproj", "{11111111-2222-3333-4444-555555555555}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Common", "libs\Common\Common.csproj", "{33333333-4444-5555-6666-777777777777}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DTOs", "WorkSpaceManager_FullStack\src\Shared\DTOs\DTOs.csproj", "{22222222-3333-4444-5555-666666666666}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{8D536768-997F-45DB-8FE9-3D41DE37FFEE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Common", "WorkSpaceManager_FullStack\src\Shared\Common\Common.csproj", "{33333333-4444-5555-6666-777777777777}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookingService.UnitTests", "services\booking\tests\unit\BookingService.UnitTests.csproj", "{B2025357-4473-5156-9047-2467C7A982C0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookingService.IntegrationTests", "services\booking\tests\integration\BookingService.IntegrationTests.csproj", "{855A0905-9550-5B4B-BA75-28F83D0D5A1C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpaceManagementService.UnitTests", "services\space-management\tests\unit\SpaceManagementService.UnitTests.csproj", "{E12AF844-B63D-50B6-8DC2-9FF7E492C088}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -44,6 +49,14 @@ Global
 		{07B54473-4CE3-16E0-918D-83BCF61F6A66}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{07B54473-4CE3-16E0-918D-83BCF61F6A66}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{07B54473-4CE3-16E0-918D-83BCF61F6A66}.Release|Any CPU.Build.0 = Release|Any CPU
+		{44444444-5555-6666-7777-888888888888}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{44444444-5555-6666-7777-888888888888}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{44444444-5555-6666-7777-888888888888}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{44444444-5555-6666-7777-888888888888}.Release|Any CPU.Build.0 = Release|Any CPU
+		{55555555-6666-7777-8888-999999999999}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{55555555-6666-7777-8888-999999999999}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{55555555-6666-7777-8888-999999999999}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{55555555-6666-7777-8888-999999999999}.Release|Any CPU.Build.0 = Release|Any CPU
 		{11111111-2222-3333-4444-555555555555}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{11111111-2222-3333-4444-555555555555}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{11111111-2222-3333-4444-555555555555}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -56,22 +69,20 @@ Global
 		{33333333-4444-5555-6666-777777777777}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{33333333-4444-5555-6666-777777777777}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{33333333-4444-5555-6666-777777777777}.Release|Any CPU.Build.0 = Release|Any CPU
-		{44444444-5555-6666-7777-888888888888}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{44444444-5555-6666-7777-888888888888}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{44444444-5555-6666-7777-888888888888}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{44444444-5555-6666-7777-888888888888}.Release|Any CPU.Build.0 = Release|Any CPU
-		{55555555-6666-7777-8888-999999999999}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{55555555-6666-7777-8888-999999999999}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{55555555-6666-7777-8888-999999999999}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{55555555-6666-7777-8888-999999999999}.Release|Any CPU.Build.0 = Release|Any CPU
-	EndGlobalSection
-	GlobalSection(SolutionProperties) = preSolution
-		HideSolutionNode = FALSE
+		{B2025357-4473-5156-9047-2467C7A982C0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2025357-4473-5156-9047-2467C7A982C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2025357-4473-5156-9047-2467C7A982C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2025357-4473-5156-9047-2467C7A982C0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{855A0905-9550-5B4B-BA75-28F83D0D5A1C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{855A0905-9550-5B4B-BA75-28F83D0D5A1C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{855A0905-9550-5B4B-BA75-28F83D0D5A1C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{855A0905-9550-5B4B-BA75-28F83D0D5A1C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E12AF844-B63D-50B6-8DC2-9FF7E492C088}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E12AF844-B63D-50B6-8DC2-9FF7E492C088}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E12AF844-B63D-50B6-8DC2-9FF7E492C088}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E12AF844-B63D-50B6-8DC2-9FF7E492C088}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
-		{55EC9B09-B745-3395-BB4A-FAEFB7AC44F4} = {B685ED9C-D5A4-CAA6-75AB-F929CDEAF417}
-		{2FEC38AB-349B-F256-8FCD-08C1A3ED2F74} = {55EC9B09-B745-3395-BB4A-FAEFB7AC44F4}
-		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890} = {55EC9B09-B745-3395-BB4A-FAEFB7AC44F4}
 		{9DDDF8E5-2FCA-414D-F3CE-3854E381B7F0} = {2FEC38AB-349B-F256-8FCD-08C1A3ED2F74}
 		{BF5599E2-2CD1-850D-3854-BC825E80EB16} = {2FEC38AB-349B-F256-8FCD-08C1A3ED2F74}
 		{07B54473-4CE3-16E0-918D-83BCF61F6A66} = {2FEC38AB-349B-F256-8FCD-08C1A3ED2F74}
@@ -80,8 +91,8 @@ Global
 		{11111111-2222-3333-4444-555555555555} = {A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
 		{22222222-3333-4444-5555-666666666666} = {A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
 		{33333333-4444-5555-6666-777777777777} = {A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
-	EndGlobalSection
-	GlobalSection(ExtensibilityGlobals) = postSolution
-		SolutionGuid = {720B0938-E056-497C-969F-88143BCA8128}
+		{B2025357-4473-5156-9047-2467C7A982C0} = {8D536768-997F-45DB-8FE9-3D41DE37FFEE}
+		{855A0905-9550-5B4B-BA75-28F83D0D5A1C} = {8D536768-997F-45DB-8FE9-3D41DE37FFEE}
+		{E12AF844-B63D-50B6-8DC2-9FF7E492C088} = {8D536768-997F-45DB-8FE9-3D41DE37FFEE}
 	EndGlobalSection
 EndGlobal

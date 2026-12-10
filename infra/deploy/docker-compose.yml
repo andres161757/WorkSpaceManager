@@ -1,0 +1,57 @@
+# Entorno "production" del laboratorio virtual. Lo usa .github/workflows/deploy.yml
+# Las versiones de cada servicio se fijan en .env (BOOKING_TAG=1.2.0, ...), así se despliega y se hace rollback por servicio.
+name: workspacemanager
+
+x-dotnet-service: &dotnet-service
+  restart: unless-stopped
+  depends_on:
+    sqlserver:
+      condition: service_healthy
+  environment: &dotnet-env
+    ASPNETCORE_ENVIRONMENT: Production
+    ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=WorkSpaceManager;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;"
+    JWT__Secret: ${JWT_SECRET}
+    Keycloak__ClientSecret: ${KEYCLOAK_CLIENT_SECRET:-}
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  identity-service:
+    <<: *dotnet-service
+    image: ${REGISTRY:-ghcr.io/andres161757/workspacemanager}-identity:${IDENTITY_TAG:-latest}
+
+  booking-service:
+    <<: *dotnet-service
+    image: ${REGISTRY:-ghcr.io/andres161757/workspacemanager}-booking:${BOOKING_TAG:-latest}
+
+  space-service:
+    <<: *dotnet-service
+    image: ${REGISTRY:-ghcr.io/andres161757/workspacemanager}-space-management:${SPACE_TAG:-latest}
+
+  audit-service:
+    <<: *dotnet-service
+    image: ${REGISTRY:-ghcr.io/andres161757/workspacemanager}-audit:${AUDIT_TAG:-latest}
+
+  api-gateway:
+    image: ${REGISTRY:-ghcr.io/andres161757/workspacemanager}-api-gateway:${GATEWAY_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    depends_on: [identity-service, booking-service, space-service, audit-service]
+
+volumes:
+  sqldata:

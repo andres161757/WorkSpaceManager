@@ -1,0 +1,27 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,ts,tsx,js,css,md}]
+indent_size = 2
+
+[*.cs]
+# Reglas de clean code aplicadas en build (EnforceCodeStyleInBuild) y en `dotnet format --verify-no-changes`
+dotnet_diagnostic.IDE0005.severity = warning   # usings innecesarios
+dotnet_diagnostic.IDE0051.severity = warning   # miembros privados sin usar
+dotnet_diagnostic.IDE0052.severity = warning   # valores asignados sin leer
+dotnet_diagnostic.IDE0060.severity = warning   # parámetros sin usar
+dotnet_diagnostic.CA1822.severity = suggestion
+# CA1848 (LoggerMessage delegates) es una micro-optimización de rendimiento, no de clean code:
+# se reporta como sugerencia para no bloquear el pipeline (~130 ocurrencias heredadas).
+dotnet_diagnostic.CA1848.severity = suggestion
+dotnet_diagnostic.CA1062.severity = none
+csharp_style_namespace_declarations = file_scoped:suggestion
+csharp_prefer_braces = true:suggestion
+dotnet_sort_system_directives_first = true

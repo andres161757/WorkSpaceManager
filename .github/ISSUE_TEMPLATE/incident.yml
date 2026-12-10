@@ -1,0 +1,26 @@
+name: Incidente en producción
+description: Caída o degradación de servicio (alimenta CFR y MTTR de DORA)
+title: "[INCIDENT] <servicio>: <resumen>"
+labels: ["incident", "severity:critical"]
+body:
+  - type: dropdown
+    id: service
+    attributes:
+      label: Servicio afectado
+      options: [booking, space-management, identity, audit, api-gateway, web]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Versión desplegada que causa el fallo (tag)
+      placeholder: booking-v1.2.0
+    validations: { required: true }
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impacto y síntomas
+  - type: dropdown
+    id: resolution
+    attributes:
+      label: Resolución
+      options: [pendiente, hotfix, rollback, configuración]
