@@ -2,7 +2,6 @@ using System.Net;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using WorkSpaceManager.BookingService.Data;
 using WorkSpaceManager.Shared.DTOs;
 using WorkSpaceManager.Shared.Models;
@@ -53,7 +52,8 @@ public sealed class BookingApiTests(BookingApiFactory factory)
         db.AddRange(building, floor, desk);
         await db.SaveChangesAsync();
 
-        var service = new Services.BookingService(db, NullLogger<Services.BookingService>.Instance);
+        var logger = new CapturingLogger<Services.BookingService>();
+        var service = new Services.BookingService(db, logger);
         var request = new CreateBookingRequest
         {
             DeskId = desk.Id,
@@ -65,7 +65,7 @@ public sealed class BookingApiTests(BookingApiFactory factory)
         var first = await service.CreateBookingAsync(Guid.NewGuid(), tenant, request);
         var second = await service.CreateBookingAsync(Guid.NewGuid(), tenant, request);
 
-        first.Success.Should().BeTrue(first.Message);
+        first.Success.Should().BeTrue(string.Join("\n", logger.Errors));
         second.Success.Should().BeFalse();
         (await db.Bookings.CountAsync(b => b.TenantId == tenant)).Should().Be(1);
     }

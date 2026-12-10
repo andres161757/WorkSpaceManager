@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using WorkSpaceManager.SpaceManagementService.Data;
 using WorkSpaceManager.Shared.Common;
 using WorkSpaceManager.Shared.DTOs;
 using WorkSpaceManager.Shared.Models;
+using WorkSpaceManager.SpaceManagementService.Data;
 
 namespace WorkSpaceManager.SpaceManagementService.Services;
 

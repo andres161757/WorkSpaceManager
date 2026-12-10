@@ -1,6 +1,6 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using WorkSpaceManager.Shared.DTOs;
 using WorkSpaceManager.SpaceManagementService.Services;
 
@@ -37,8 +37,8 @@ public class FloorsController : ControllerBase
 
     [HttpGet]
     public async Task<IActionResult> GetFloors(
-        [FromQuery] Guid? buildingId = null, 
-        [FromQuery] int pageNumber = 1, 
+        [FromQuery] Guid? buildingId = null,
+        [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20)
     {
         var tenantId = GetTenantId();

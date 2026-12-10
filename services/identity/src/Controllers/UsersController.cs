@@ -1,9 +1,9 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using WorkSpaceManager.IdentityService.Services;
-using WorkSpaceManager.Shared.DTOs;
 using WorkSpaceManager.Shared.Common;
+using WorkSpaceManager.Shared.DTOs;
 
 namespace WorkSpaceManager.IdentityService.Controllers;
 

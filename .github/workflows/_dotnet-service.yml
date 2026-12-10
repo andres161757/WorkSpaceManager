@@ -165,7 +165,7 @@ jobs:
         run: |
           base=${{ github.event.pull_request.base.sha || github.event.before }}
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then base=HEAD~1; fi
-          files=$(git diff --name-only --diff-filter=AM "$base" HEAD -- "$SERVICE_DIR/**/*.cs" | tr '\n' ' ')
+          files=$(git diff -M --name-only --diff-filter=AM "$base" HEAD -- "$SERVICE_DIR/**/*.cs" | tr '\n' ' ')
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - name: Formato y estilo (solo código nuevo/modificado)
         if: steps.changed.outputs.files != ''
