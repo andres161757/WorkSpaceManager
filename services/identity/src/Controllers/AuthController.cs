@@ -34,12 +34,6 @@ public class AuthController : ControllerBase
         _logger = logger;
     }
 
-    private Guid GetTenantId()
-    {
-        var tenantClaim = User.FindFirst("tenant_id")?.Value;
-        return Guid.TryParse(tenantClaim, out var tenantId) ? tenantId : Guid.Empty;
-    }
-
     /// <summary>
     /// User login
     /// </summary>
